@@ -54,13 +54,16 @@ and open `http://127.0.0.1:18742/tests/game.html` in Chromium.
 
 ## Firefly Sprint
 
-Choose **Typing test** and type the first character to start a 60-second
-test. Type short sentences including capitals, periods and the space after
-each sentence. Retry a missed key to continue. Esc and switching windows
-pause the clock. Every five correct keys light up a firefly.
+![Sample paragraph test](typing-test.png)
 
-WPM counts five correct characters as one word, including spaces and
-punctuation. Partial sentences count. The live rate appears after three
-seconds and rounds down. Accuracy is the percentage of typed characters
-that matched. Modifiers and held-key repeats are ignored. Each player
-keeps their fastest speed, with accuracy breaking ties.
+Choose **Typing test** to start a 60-second story. The first printable
+character starts the clock. Copy the passage, including spaces and
+punctuation. Red characters show mismatches. Keep typing or use Backspace
+to correct them. The text scrolls automatically into the next story.
+Esc and switching windows pause the clock.
+
+WPM counts five correct characters left in the passage as one word.
+Accuracy counts all correct printable attempts divided by all printable
+attempts, including corrected mistakes. Backspace itself does not count.
+Each five correct characters earn a firefly. Each fifteen add one library
+save at the end. Story records are separate from earlier short tests.

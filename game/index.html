@@ -34,6 +34,14 @@ summary{cursor:pointer;color:#9cfa98}
 #report{background:#282049;border:2px solid #675499;padding:.7em;border-radius:12px}
 #report strong{color:#aaff91;font-size:1.45em}
 #report p{margin:.55em}
+.sprint section{height:min(30vh,32vw);overflow:hidden;border-radius:14px}
+.sprint canvas{position:absolute;bottom:0}
+.sprint #keys,.sprint #word{display:none}
+#page{background:#211c40;border-radius:12px;padding:.9em 1.3em;text-align:left}
+#passage{position:relative;overflow:hidden;height:6.8em;line-height:1.7;font-size:clamp(17px,3vh,30px);font-weight:500;color:#e2dafa;white-space:pre-wrap;overflow-wrap:anywhere}
+#passage .right{color:#90ecae}
+#passage .wrong{background:#a02e50;color:white;text-decoration:underline}
+#passage .cursor{background:#ffdb81;color:#171127;box-shadow:-2px 0 #ffdb81}
 </style>
 <main>
 <header><b>DK / 01</b><select id="player" aria-label="Player"><option>Fox</option><option>Owl</option><option>Cat</option><option>Bat</option></select>
@@ -53,7 +61,7 @@ summary{cursor:pointer;color:#9cfa98}
 <details id="shelf"><summary></summary><p id="titles"></p><p id="powers"></p></details>
 </div>
 <div id="board" hidden>
-<p id="hint" aria-live="polite"></p><div id="keys"></div>
+<p id="hint" aria-live="polite"></p><div id="page" hidden><b id="chapter"></b><div id="passage"></div></div><div id="keys"></div>
 <nav><button id="pause">Pause (Esc)</button><button id="home">Clubhouse</button></nav>
 </div>
 </main>
@@ -278,13 +286,15 @@ function load(){
 function lobby(result=''){
  impact=flash=0
  mode=null
+ document.body.classList.remove('sprint')
+ $('page').hidden=true
  $('report').hidden=true
  $('board').hidden=true
  $('menu').hidden=false
  $('player').disabled=false
  $('title').hidden=false
  $('word').textContent=''
- $('stats').textContent=profile.stars.length+' / 8 lessons • Best survival '+profile.best+(profile.sprint?' • '+profile.sprint.speed+' WPM best':'')
+ $('stats').textContent=profile.stars.length+' / 8 lessons • Best survival '+profile.best+(profile.passageBest?' • '+profile.passageBest.speed+' WPM best':'')
  $('info').textContent=result||'Save the school library! Try an untimed lesson or protect three books in Survival.'
  drawShelf()
  scene(0,270)
@@ -295,9 +305,84 @@ let runningSince,banked,combo,longest
 function testTime(now){
  return banked+(runningSince===null?0:Math.max(0,now-runningSince)/1000)
 }
+const tales=[
+ ['The Midnight Bus', 'The last bus of the night pulled up outside the library. It had no wheels, and its driver was a very small frog. Maya climbed aboard and paid with a shiny button. The bus rose gently over the rooftops. Below her, the street lamps looked like a trail of golden crumbs. At the next stop, a sleepy giant got on and asked if anyone had seen his missing sock. Maya pointed out the window. There it was, stretched between two trees like a hammock, with six little owls asleep inside.'],
+ ['A Recipe for Rain', 'Max found a recipe for rain in the back of an old cookbook. He mixed a cup of fog with a spoonful of sea salt and stirred until the bowl began to rumble. A tiny cloud floated up to the ceiling. It followed him down the hall and out into the garden. When he sneezed, the cloud let out a clap of thunder and watered every flower in the yard. The next morning, all the neighbors lined up at his door with empty bowls.'],
+ ['The Book Thief', 'Every Friday, one book went missing from the bottom shelf. Ruby stayed late to catch the thief. Just after dark, a green hand reached through the window and took a book about stars. Ruby followed a trail of muddy footprints to the park. Under the big oak tree, a young zombie was reading aloud to a crowd of rabbits. Ruby sat down beside him. When the story ended, she gave him his very own library card.'],
+ ['The Clockwork Whale', 'Deep under the harbor lived a whale made of brass. Each morning it swallowed a little seawater and blew a rainbow into the sky. One day the rainbow came out gray. Jo put on her diving mask and swam down to take a look. A crab had made a cozy home inside the blue paint tank. Jo offered him a bright red bucket instead. By sunset, the whale was painting the clouds again.'],
+ ['Lost and Found', 'On the first day of summer, Sam opened a shop for lost things. By noon he had collected three mittens, a kite and a rather nervous shadow. The shadow kept hiding behind the door. Sam took it for a walk around town until they heard music coming from the square. A dancer was spinning in the sun without a shadow at her feet. The little shadow raced across the stones and joined her just in time for the last dance.'],
+ ['The Secret Level', 'The elevator in our school has a button shaped like a star. Today I pressed it. The doors opened onto a grassy hill high above the clouds. A dozen dragons were lined up for flying lessons. Their teacher handed me a pair of wings and a map of the sky. I took a running start and jumped. For a moment I forgot all about school. Then the bell rang, and every dragon flew straight to lunch.']
+]
+let correct,story,letters,previousStory
+function addStory(){
+ const text=tales[story][1]+' '
+ target+=text
+ const fragment=document.createDocumentFragment()
+ for(const c of text){
+  const span=document.createElement('span')
+  span.textContent=c
+  span.dataset.title=tales[story][0]
+  letters.push(span)
+  fragment.append(span)
+ }
+ $('passage').append(fragment)
+ story=(story+1)%tales.length
+}
+function showCaret(){
+ const pane=$('passage')
+ const caret=letters[pos]
+ caret.className='cursor'
+ pane.scrollTop=Math.max(0,caret.offsetTop-pane.clientHeight/4-3)
+ $('chapter').textContent=caret.dataset.title
+ $('hint').textContent=runningSince===null&&!banked?'Type to start · Backspace fixes mistakes · 60 seconds':
+  Math.floor(correct/5)+' fireflies · '+(pos-correct)+' uncorrected · Backspace to fix'
+ testStats(testTime(performance.now()))
+}
+function beginPassage(){
+ document.body.classList.add('sprint')
+ $('page').hidden=false
+ $('passage').replaceChildren()
+ letters=[]
+ pos=correct=0
+ target=''
+ do {story=Math.floor(random()*tales.length)} while(story===previousStory)
+ previousStory=story
+ addStory()
+ showCaret()
+}
+function typePassage(key){
+ const now=performance.now()
+ if(testTime(now)>=duration)return endTest()
+ if(key==='Backspace'){
+  if(!pos)return
+  letters[pos].className=''
+  if(letters[--pos].className==='right')correct--
+  combo=0
+ }else{
+  if(runningSince===null)runningSince=now
+  if(key===target[pos]){
+   letters[pos].className='right'
+   hits++
+   correct++
+   longest=Math.max(longest,++combo)
+   if(correct%5===0){
+    flash=.45
+    burstX=zombieX()+12
+    sound(540+combo%20*12,.24,'triangle',1100)
+   }
+  }else{
+   letters[pos].className='wrong'
+   misses++
+   combo=0
+  }
+  pos++
+  if(target.length-pos<150)addStory()
+ }
+ showCaret()
+}
 function resultAt(seconds){
  return {
-  speed:Math.floor(hits*12/seconds),
+  speed:Math.floor(correct*12/seconds),
   accuracy:Math.round(1000*hits/Math.max(1,hits+misses))/10
  }
 }
@@ -310,13 +395,14 @@ function testStats(t){
 function endTest(){
  cancelAnimationFrame(animation)
  const score=resultAt(duration)
- const best=profile.sprint
+ profile.rescues=(profile.rescues||0)+Math.floor(correct/15)
+ const best=profile.passageBest
  const record=!best||score.speed>best.speed||(score.speed===best.speed&&score.accuracy>best.accuracy)
- if(record)profile.sprint=score
- lobby(misses===0?'Every key landed!':misses+' missed keys. Try a steady rhythm on your next run.')
+ if(record)profile.passageBest=score
+ lobby(misses===0?'Every key landed!':misses+' mistakes · '+(pos-correct)+' left uncorrected · '+Math.floor(correct/5)+' fireflies')
  $('badge').textContent=record?'NEW PERSONAL BEST':'FIREFLY SPRINT'
  $('score').textContent=score.speed+' WPM · '+score.accuracy+'% accuracy'
- $('detail').textContent=hits+' correct keys · '+longest+' best streak · '+profile.sprint.speed+' WPM best'
+ $('detail').textContent=correct+' correct characters · '+longest+' best streak · '+profile.passageBest.speed+' WPM best'
  $('report').hidden=false
  saved.set($('player').value,profile)
  sound(440,.6,'triangle',record?1320:880)
@@ -325,7 +411,7 @@ function drawSprint(t){
  box(10,133,364,4,'#453966')
  box(10,133,Math.ceil(364*(1-t/duration)),4,t>50?'#ff9760':'#9cfa98')
  // Every five correct keys release a firefly around the library.
- for(let i=0;i<Math.min(60,Math.floor(hits/5));i++){
+ for(let i=0;i<Math.min(60,Math.floor(correct/5));i++){
   const x=90+(i*53)%275+6*Math.sin(t+i)
   const y=65+(i*19)%45+4*Math.cos(2*t+i)
   box(x-2,y-2,6,6,'#ffdc6538')
@@ -351,7 +437,8 @@ function start(kind){
  $('player').disabled=true
  $('menu').hidden=$('title').hidden=true
  $('board').hidden=false
- next()
+ if(mode==='test')beginPassage()
+ else next()
  last=performance.now()
  animation=requestAnimationFrame(frame)
 }
@@ -359,7 +446,7 @@ function next(){
  const difficulty=mode==='survival'?Math.min(bands.length-1,Math.floor(count/6)):lesson
  if(stage!==difficulty||!bag.length){
   stage=difficulty
-  const pool=mode==='test'?shortLines:mode==='survival'?bands[stage]:levels[lesson][1]
+  const pool=mode==='survival'?bands[stage]:levels[lesson][1]
   bag=pool.slice()
   if(mode!=='lesson'||lesson!==0){
    for(let i=bag.length-1;i>0;i--){
@@ -368,7 +455,7 @@ function next(){
    }
   }else bag.reverse()
  }
- target=bag.pop()+(mode==='test'?' ':'')
+ target=bag.pop()
  variant=mode==='survival'?stage>=7?'Scholar':stage===6?'Scout':count%4===3?'Scout':'Wanderer':'Wanderer'
  seconds=stage>=6?4+target.length*(stage===8?.72:.85):Math.max(3,9-count*.22)+target.length*.65
  if(variant==='Scout')seconds*=.93
@@ -409,12 +496,6 @@ function promptKey(error=false){
    div.append(cap)
   }
   $('keys').append(div)
- }
- if(mode==='test'){
-  if(runningSince===null&&banked===0)$('hint').textContent='Firefly Sprint · Type to start! Use Shift for capitals and Space after each period.'
-  else if(!error)$('hint').textContent=label+' · '+(shift?'Shift + ':'')+finger+' · '+Math.floor(hits/5)+' fireflies · '+(5-hits%5)+' keys to the next glow'
-  testStats(testTime(performance.now()))
-  return
  }
  $('stats').textContent=mode==='survival'?variant+' · Books '+lives+'/3 · Saved '+count+(shields?' · Shield '+shields:''):
   (mode==='daily'?'Daily':'Lesson '+(lesson+1))+' • '+(count+1)+' / 10'
@@ -490,15 +571,18 @@ function pause(){
  $('pause').textContent=paused?'Resume (Esc)':'Pause (Esc)'
  if(paused){
   cancelAnimationFrame(animation)
+  if(mode==='test'){$('page').hidden=true;$('hint').textContent='Paused'}
   $('word').textContent='Paused'
  }else{
   if(mode==='test'&&hits+misses)runningSince=performance.now()
-  if(!impact)promptKey()
+  if(mode==='test'){$('page').hidden=false;showCaret()}
+  else if(!impact)promptKey()
   else $('word').textContent=blocked?'Shield saved it!':'Book snatched!'
   last=performance.now()
   animation=requestAnimationFrame(frame)
  }
 }
+addEventListener('resize',()=>{if(mode==='test'&&!paused)showCaret()})
 addEventListener('blur',()=>{if(mode&&!paused)pause()})
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
@@ -507,14 +591,14 @@ addEventListener('keydown',e=>{
   return
  }
  if(e.key==='Escape'){pause();return}
- if(paused||e.key.length!==1)return
+ if(paused)return
+ if(mode==='test'&&(e.key.length===1||e.key==='Backspace')){
+  e.preventDefault()
+  return typePassage(e.key)
+ }
+ if(e.key.length!==1)return
  e.preventDefault()
  if(impact)return
- if(mode==='test'){
-  const now=performance.now()
-  if(runningSince===null)runningSince=now
-  if(testTime(now)>=duration)return endTest()
- }
  if(e.key!==target[pos]){
   combo=0
   clean=false
@@ -524,14 +608,6 @@ addEventListener('keydown',e=>{
   return
  }
  hits++
- if(mode==='test'){
-  longest=Math.max(longest,++combo)
-  if(hits%5===0){
-   flash=.45
-   burstX=zombieX()+12
-   sound(540+combo%20*12,.24,'triangle',1100)
-  }
- }
  if(++pos===target.length){
   burstX=zombieX()+12
   restored=0
