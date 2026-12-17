@@ -1,6 +1,6 @@
 # Dead Keys • Omarchy Typing Club
 
-An offline typing game for kids with a ghost button on the Omarchy bar.
+An offline typing game for kids with a zombie button on the Omarchy bar.
 The widget opens a local HTML page in a separate Chromium app window.
 No downloads during play, accounts, analytics or background service.
 
@@ -17,7 +17,7 @@ omarchy bar put io.github.elwoodradley.deadkeys --section right
 
 ## Play
 
-Click the ghost and choose an animal. Rest your index fingers on F and J.
+Click the zombie and choose an animal. Rest your index fingers on F and J.
 Follow the highlighted keys on a US QWERTY keyboard. Type each character
 in order including spaces and capitals. A mistake lets you try again.
 Use Esc to pause or resume. Clubhouse leaves the round.
