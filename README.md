@@ -24,7 +24,9 @@ Use Esc to pause or resume. Clubhouse leaves the round.
 
 * Lessons have ten prompts and no time limit. Pick any of eight stages.
 * Daily 10 uses the selected stage with a sequence that changes at midnight UTC.
-* Survival speeds up as you rescue zombies. Lose a heart when one reaches the fence.
+* Survival starts with three-letter words. Every six saves, words get longer until the final group of eight or more letters. A zombie at the library steals one of three books. Type three words in a row without mistakes to recover a missing book. Lose all three and the round ends.
+
+The offline vocabulary includes over 2,000 English words and word forms. Word rescue draws from the whole pool of words with three or more letters. Each lesson deals ten distinct prompts.
 
 Progress and scores live in browser local storage for the game file.
 Changing browser profiles or moving the file can make saves inaccessible.

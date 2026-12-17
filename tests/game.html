@@ -1,0 +1,59 @@
+<!doctype html>
+<title>Dead Keys checks</title>
+<pre id="result">Running</pre>
+<iframe src="../game/index.html"></iframe>
+<script>
+const iframe=document.querySelector('iframe')
+iframe.onload=()=>{
+ const result=document.querySelector('#result')
+ try {
+  result.textContent=iframe.contentWindow.eval(`(()=>{
+   saved.set=()=>{}
+   profile={level:0,best:0,stars:[],daily:{}}
+   function check(ok,name){if(!ok)throw Error(name)}
+   function key(k){window.dispatchEvent(new KeyboardEvent('keydown',{key:k}))}
+   function solve(){for(const k of target)key(k)}
+   function round(kind){
+    start(kind)
+    cancelAnimationFrame(animation)
+    const prompts=[]
+    for(let n=0;n<10;n++){
+     prompts.push(target)
+     solve()
+    }
+    check(!mode&&new Set(prompts).size===10,'distinct prompts')
+    return prompts.join('|')
+   }
+   check(words.length>=2000&&words.every(w=>/^[a-z]+$/.test(w)),'word bank')
+   for(let i=0;i<8;i++){
+    $('lesson').selectedIndex=i
+    round('lesson')
+    $('lesson').selectedIndex=i
+    check(round('daily')===round('daily'),'daily sequence')
+   }
+   check(profile.stars.length===8,'lessons')
+   start('survival')
+   function tick(){cancelAnimationFrame(animation);frame(last+100)}
+   function steal(){
+    const before=lives
+    left=0
+    tick()
+    check(impact&&lives===before-1,'theft')
+    key(target[0])
+    check(pos===0,'typing locked during impact')
+    for(let i=0;i<8&&mode;i++)tick()
+   }
+   steal()
+   solve();solve();key('!');solve()
+   check(lives===2&&streak===0,'broken streak')
+   solve();solve();solve()
+   check(lives===3&&target.length===4,'recovery and progression')
+   for(let i=0;i<24;i++)solve()
+   check(target.length>=8,'last band')
+   steal();steal();steal()
+   check(!mode&&profile.best===30,'game over')
+   return 'PASS '+words.length+' playable words. Bands '+bands.map(b=>b.length)
+  })()`)
+ }catch(e){result.textContent='FAIL '+e}
+}
+</script>
