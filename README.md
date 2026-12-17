@@ -1,4 +1,4 @@
-# Dead Keys • Midnight Typing Club
+# Dead Keys • Omarchy Typing Club
 
 An offline typing game for kids with a ghost button on the Omarchy bar.
 The widget opens a local HTML page in a separate Chromium app window.
@@ -67,3 +67,16 @@ Accuracy counts all correct printable attempts divided by all printable
 attempts, including corrected mistakes. Backspace itself does not count.
 Each five correct characters earn a firefly. Each fifteen add one library
 save at the end. Story records are separate from earlier short tests.
+
+## Family leaderboard
+
+Choose Family leaderboard for five local rankings. Ties share a place.
+Speed titles follow each player's best completed story test. Accuracy
+uses the most accurate test, even if it was slower. Improvement measures
+WPM gained since the first recorded test (the previous best for returning
+players). Survival and books use existing game progress.
+
+After a test, Save PNG downloads a card for that run with the animal
+alias, title, speed, accuracy and date. No scores are uploaded.
+
+![Example scorecard with fictional results](scorecard.png)

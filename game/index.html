@@ -42,21 +42,34 @@ summary{cursor:pointer;color:#9cfa98}
 #passage .right{color:#90ecae}
 #passage .wrong{background:#a02e50;color:white;text-decoration:underline}
 #passage .cursor{background:#ffdb81;color:#171127;box-shadow:-2px 0 #ffdb81}
+dialog{background:#211c40;color:#fff4d4;border:2px solid #675499;border-radius:14px;width:min(95vw,700px);font-size:clamp(13px,2vw,18px)}
+dialog::backdrop{background:#080618cf}
+table{width:100%;margin:1em auto;border-collapse:collapse}
+td,th{padding:.7em .2em;border-bottom:1px solid #55467e}
+.leader{color:#aaff91;background:#302958}
+#ranks{white-space:pre-line}
 </style>
 <main>
 <header><b>DK / 01</b><select id="player" aria-label="Player"><option>Fox</option><option>Owl</option><option>Cat</option><option>Bat</option></select>
 <span id="stats"></span><div><button id="mute"></button> <button id="full">Full screen</button></div></header>
 <section>
 <canvas width="384" height="144" aria-label="A zombie approaching the school library"></canvas>
-<div id="title"><h1>DEAD KEYS</h1><small>MIDNIGHT TYPING CLUB</small></div>
+<div id="title"><h1>DEAD KEYS</h1><small>OMARCHY TYPING CLUB</small></div>
 <div id="word"></div>
 </section>
 <div id="menu">
 <div id="report" hidden aria-live="polite">
 <b id="badge"></b><p><strong id="score"></strong></p>
-<span id="detail"></span> <button id="again">Race again</button>
+<span id="detail"></span> <button id="download">Save PNG</button> <button id="again">Race again</button>
 </div>
 <nav><select id="lesson" aria-label="Lesson"></select><button id="play" class="primary">Start lesson ↵</button><button id="survive">Survival</button><button id="daily">Daily 10</button><button id="test">Typing test · 60s</button></nav>
+<button id="family">Family leaderboard</button>
+<dialog id="hall" aria-label="Family leaderboard">
+<header><b>FAMILY LEADERBOARD</b><select id="contest" aria-label="Ranking"></select><form method="dialog"><button>Close</button></form></header>
+<table><thead><tr><th>Place</th><th>Player</th><th>Speed title</th><th>Best</th></tr></thead><tbody id="places"></tbody></table>
+<p id="rules"></p><details><summary>How to earn titles</summary><p id="ranks"></p></details>
+<p>Only players in this browser profile appear here.</p>
+</dialog>
 <p id="info"></p>
 <details id="shelf"><summary></summary><p id="titles"></p><p id="powers"></p></details>
 </div>
@@ -65,6 +78,7 @@ summary{cursor:pointer;color:#9cfa98}
 <nav><button id="pause">Pause (Esc)</button><button id="home">Clubhouse</button></nav>
 </div>
 </main>
+<script src="family.js"></script>
 <script src="words.js"></script>
 <script>
 'use strict'
@@ -396,11 +410,10 @@ function endTest(){
  cancelAnimationFrame(animation)
  const score=resultAt(duration)
  profile.rescues=(profile.rescues||0)+Math.floor(correct/15)
- const best=profile.passageBest
- const record=!best||score.speed>best.speed||(score.speed===best.speed&&score.accuracy>best.accuracy)
- if(record)profile.passageBest=score
+ latestScore=score
+ const record=recordSprint(profile,score)
  lobby(misses===0?'Every key landed!':misses+' mistakes · '+(pos-correct)+' left uncorrected · '+Math.floor(correct/5)+' fireflies')
- $('badge').textContent=record?'NEW PERSONAL BEST':'FIREFLY SPRINT'
+ $('badge').textContent=rankFor(score.speed)+(record?' · NEW PERSONAL BEST':' · FIREFLY SPRINT')
  $('score').textContent=score.speed+' WPM · '+score.accuracy+'% accuracy'
  $('detail').textContent=correct+' correct characters · '+longest+' best streak · '+profile.passageBest.speed+' WPM best'
  $('report').hidden=false
@@ -586,6 +599,7 @@ addEventListener('resize',()=>{if(mode==='test'&&!paused)showCaret()})
 addEventListener('blur',()=>{if(mode&&!paused)pause()})
 addEventListener('keydown',e=>{
  if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
+ if($('hall').open)return
  if(!mode){
   if(e.key==='Enter'&&e.target===document.body)start('lesson')
   return
@@ -641,6 +655,7 @@ $('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():docum
 function volume(){$('mute').textContent=_muted?'Sound off':'Sound on'}
 $('mute').onclick=()=>{_muted=!_muted;saved.set('muted',_muted);volume()}
 volume()
+setupFamily()
 load()
 </script>
 </html>

@@ -1,4 +1,5 @@
 <!doctype html>
+<meta charset="utf-8">
 <title>Dead Keys checks</title>
 <pre id="result">Running</pre>
 <iframe src="../game/index.html"></iframe>
@@ -100,6 +101,17 @@ iframe.onload=()=>{
    now+=60000
    key('h')
    check(profile.passageBest===previous,'retain best')
+   const p={passageBest:{speed:30,accuracy:94}}
+   recordSprint(p,{speed:24,accuracy:99})
+   recordSprint(p,{speed:62,accuracy:96})
+   check(p.topAccuracy===99&&contests[2][2](p)===32,'independent records')
+   const rows=standings([['Fox',p],['Owl',{}],['Bat',p],['Cat',{passageBest:{speed:21}}]],contests[0][2])
+   check(rows.map(r=>r.place).join(',')==='1,1,3,—','shared rank')
+   check(rankFor(59)==='Zombie Tamer'&&rankFor(60)==='Keyboard Wizard','titles')
+   check(scorecard('Fox',p.passageBest).toDataURL().startsWith('data:image/png'),'PNG')
+   $('family').click()
+   check($('places').rows.length===4,'family table')
+   $('hall').close()
    return 'PASS '+words.length+' playable words. Bands '+bands.map(b=>b.length)
   })()`)
  }catch(e){result.textContent='FAIL '+e}
