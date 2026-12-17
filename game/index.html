@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dead Keys • Typing Club</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#100e24;color:#fff4d4;font:bold clamp(14px,2.2vh,24px) monospace;text-align:center}
+main{max-width:1200px;margin:auto;padding:2vh 3vw}
+header,nav{display:flex;align-items:center;justify-content:space-between;gap:.6em;flex-wrap:wrap}
+button,select,kbd{font:inherit;background:#302958;color:inherit;border:2px solid #574883;border-radius:7px;padding:.48em .75em;box-shadow:0 4px #070616;cursor:pointer}
+button:hover,select:hover,button:focus-visible{border-color:#fff4d4}
+.primary,.lit{color:#12152a;background:#9cfa98;border-color:#c9ffa7;box-shadow:0 4px #338674}
+canvas{width:100%;display:block;image-rendering:pixelated;border-radius:14px}
+section{position:relative;margin:2vh 0}
+h1{font:1000 min(8vw,10vh) Impact,system-ui;letter-spacing:-.06em;line-height:.94;margin:0;color:#aaff91;text-shadow:0 .055em #277768,0 .11em #16132e}
+#title{position:absolute;inset:12% 0 auto}
+small,b{color:#ffce76;letter-spacing:.12em}
+#title small{display:block;margin-top:1.6em;font-size:min(2.1vw,2vh)}
+#word{position:absolute;top:17%;width:100%;font-size:min(6vw,7vh);white-space:pre;text-shadow:0 3px #141027}
+mark{background:#ffce76;border-radius:4px}
+em{color:#96ffad;font-style:normal}
+p{margin:1.6vh 0;line-height:1.45}
+nav{justify-content:center;margin:2vh 0}
+kbd{display:inline-block;padding:.38em 0;width:2.2em;margin:.12em;cursor:default}
+#keys{font-size:min(3.4vw,2.5vh)}
+[hidden]{display:none!important}
+@media(min-aspect-ratio: 17/10){main{max-width:165vh}}
+</style>
+<main>
+<header><b>DK / 01</b><select id="player" aria-label="Player"><option>Fox</option><option>Owl</option><option>Cat</option><option>Bat</option></select>
+<span id="stats"></span><div><button id="mute"></button> <button id="full">Full screen</button></div></header>
+<section>
+<canvas width="384" height="144" aria-label="A little green zombie crossing a moonlit cemetery"></canvas>
+<div id="title"><h1>DEAD KEYS</h1><small>MIDNIGHT TYPING CLUB</small></div>
+<div id="word"></div>
+</section>
+<div id="menu">
+<nav><select id="lesson" aria-label="Lesson"></select><button id="play" class="primary">Start lesson ↵</button><button id="survive">Survival</button><button id="daily">Daily 10</button></nav>
+<p id="info"></p>
+</div>
+<div id="board" hidden>
+<p id="hint" aria-live="polite"></p><div id="keys"></div>
+<nav><button id="pause">Pause (Esc)</button><button id="home">Clubhouse</button></nav>
+</div>
+</main>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const saved={
+ get(key,fallback){try{return JSON.parse(localStorage.getItem('dk.'+key))??fallback}catch{return fallback}},
+ set(key,value){try{localStorage.setItem('dk.'+key,JSON.stringify(value))}catch{$('info').textContent='Storage unavailable. Scores are temporary.'}}
+}
+function launchParam(name) {
+  return new URLSearchParams(location.hash.slice(1)).get(name);
+}
+
+// Seeded randomness, so #seed=1 plays the same round on every run.
+const FIXED_SEED = launchParam('seed') !== null;
+let _seed = Number(launchParam('seed') ?? Date.now()) >>> 0;
+function random() {
+  _seed = (_seed + 0x6d2b79f5) >>> 0;
+  let t = Math.imul(_seed ^ (_seed >>> 15), _seed | 1);
+  t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+}
+// Sound, synthesized so the game stays one file. Browsers allow it only after a key press or click.
+let _audio = null, _muted = saved.get('muted', false);
+function _unlockSound() {
+  try { _audio ??= new AudioContext(); _audio.resume(); } catch {}
+}
+function sound(freq = 440, seconds = 0.1, type = 'square', slideTo = freq, volume = 0.15) {
+  if (_muted || _audio?.state !== 'running') return;
+  const t = _audio.currentTime, osc = _audio.createOscillator(), gain = _audio.createGain();
+  osc.type = type;
+  osc.frequency.setValueAtTime(freq, t);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(1, slideTo), t + seconds);
+  gain.gain.setValueAtTime(volume, t);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t + seconds);
+  osc.connect(gain).connect(_audio.destination);
+  osc.start(t);
+  osc.stop(t + seconds);
+}
+const ctx=document.querySelector('canvas').getContext('2d')
+function box(x,y,w,h,color){
+ ctx.fillStyle=color
+ ctx.fillRect(Math.round(x),Math.round(y),w,h)
+}
+const sky=ctx.createLinearGradient(0,0,0,115)
+sky.addColorStop(0,'#211d54')
+sky.addColorStop(.66,'#7050a1')
+sky.addColorStop(1,'#ff9386')
+box(0,0,384,144,sky)
+for(let i=0;i<85;i++)box(random()*384,random()*85,1,1,'#ffe9bc')
+for(let y=-19;y<=19;y++){
+ const r=Math.round(Math.sqrt(380-y*y))
+ box(323-r,39+y,r*2,1,'#fff1ac')
+}
+for(let i=0;i<22;i++)box(random()*384,52+random()*36,12+random()*48|0,2,'#ffadc033')
+for(let layer=0;layer<2;layer++){
+ const ink=['#493674','#271e50'][layer]
+ for(let x=0;x<390;x+=8){
+  const h=Math.floor(8+random()*19+24*Math.abs(x-192)/192)
+  for(let i=0;i<h;i++)box(x-(i>>2),110-h+i,1+(i>>2)*2,1,ink)
+ }
+ box(0,105,384,39,ink)
+}
+for(let x=0;x<385;x+=12){
+ box(x,91,2,24,'#191739')
+ box(x-1,91,4,3,'#191739')
+ box(0,98,384,2,'#191739')
+}
+for(const x of [8,63,245,350]){
+ box(x,96,16,19,'#39305e');box(x+3,93,10,3,'#39305e')
+ box(x+7,98,2,11,'#1a1534');box(x+4,101,8,2,'#1a1534')
+}
+box(0,114,384,30,'#171533')
+box(0,117,384,3,'#564378')
+for(let i=0;i<140;i++)box(random()*384,121+random()*22,4,1,'#332b52')
+for(let x=0;x<384;x+=3)box(x,114-random()*4,2,6,'#171533')
+const bg=ctx.getImageData(0,0,384,144)
+const sprite=[
+'    #######  ',
+'  ##gggpppg# ',
+' #gllgggppgg#',
+' #glgggggggg#',
+' #gwwwggwwgg#',
+' #gw#wgg#wgg#',
+'#ggwwwggwwgg#',
+' #ggg####gg# ',
+'  #ggwgggg#  ',
+'   ##gg###   ',
+'  #rrryrr#   ',
+'##gggryrgr#  ',
+'#ggg#rrrgg#  ',
+' ###bbbbb#   ']
+const colors={'#':'#100f29',g:'#70d68d',l:'#bcfd90',p:'#ff889e',w:'#fff4ce',r:'#fa655a',y:'#ffdc75',b:'#6955bb'}
+function zombie(x,t){
+ const step=Math.sin(t*7)>0?1:0
+ box(x-3,120,31,3,'#0a0c20')
+ for(let i=0;i<2;i++)box(x+6+i*9,116,7,step===i?6:4,'#100f29')
+ sprite.forEach((row,j)=>[...row].forEach((s,i)=>{
+  if(colors[s])box(x+i*2,89+j*2+step,2,2,colors[s])
+ }))
+}
+function scene(t,x){
+ ctx.putImageData(bg,0,0)
+ for(let i=0;i<14;i++)box(i*29+5*Math.cos(t+i),84+16*Math.sin(i*8+t),1,2,'#ffee80')
+ for(let i=0;i<4;i++){
+  box(26+i*7,100,5,23,'#a55252');box(26+i*7,100,5,2,'#ffba72')
+ }
+ box(23,106,32,4,'#eb875b');box(23,115,32,3,'#eb875b')
+ zombie(x,t)
+}
+const levels=[
+ ['Find F and J','f j fj jf ff jj fjf jfj'],
+ ['Home row','as df jk kl sad lad ask dad flask fall'],
+ ['Reach up','red top jet kite quiet owl tree you puff'],
+ ['Reach down','cat box van zoom moon crab mix fuzz'],
+ ['Word rescue','fox jump brave quick wizard sleepy green monster pumpkin'],
+ ['Shift and space','Red fox|Blue sky|Jump up|Big moon|Good job'],
+ ['Numbers','10 42 68 53 97 20 123 456 7890'],
+ ['Sentences','Hi, Fox.|Run, Bat.|We can jump.|The sun is up.']
+].map(([name,list])=>[name,list.split(list.includes('|')?'|':' ')])
+levels.forEach(([name],i)=>$('lesson').add(new Option((i+1)+' · '+name,i)))
+const rows=['1234567890','qwertyuiop','asdfghjkl','zxcvbnm,.']
+const fingers=['left pinky','left ring','left middle','left index','left index','right index','right index','right middle','right ring','right pinky']
+let profile,mode,target,pos,count,hits,misses,elapsed,left,lives,paused,lesson,day,flash=0
+function load(){
+ profile=saved.get($('player').value,{level:0,best:0,stars:[],daily:{}})
+ $('lesson').selectedIndex=profile.level
+ lobby()
+}
+function lobby(result=''){
+ mode=null
+ $('board').hidden=true
+ $('menu').hidden=false
+ $('player').disabled=false
+ $('title').hidden=false
+ $('word').textContent=''
+ $('stats').textContent=profile.stars.length+' / 8 lessons • Best survival '+profile.best
+ $('info').textContent=result||'Type to turn zombies into fireflies. Lessons have no clock. Survival gives you three hearts.'
+ scene(0,270)
+}
+function start(kind){
+ _unlockSound()
+ mode=kind
+ lesson=$('lesson').selectedIndex
+ day=new Date().toISOString().slice(0,10)
+ if(mode==='daily')_seed=Number(day.replaceAll('-',''))
+ count=hits=misses=elapsed=flash=0
+ lives=3
+ paused=false
+ $('pause').textContent='Pause (Esc)'
+ $('player').disabled=true
+ $('menu').hidden=$('title').hidden=true
+ $('board').hidden=false
+ next()
+ last=performance.now()
+ animation=requestAnimationFrame(frame)
+}
+function next(){
+ const pool=levels[mode==='survival'?Math.min(4,Math.floor(count/5)):lesson][1]
+ target=mode==='lesson'?pool[count%pool.length]:pool[Math.floor(random()*pool.length)]
+ pos=0
+ left=1
+ promptKey()
+}
+function promptKey(error=false){
+ const key=target[pos],lower=key.toLowerCase()
+ const shift=key!==lower
+ const index=rows.find(row=>row.includes(lower))?.indexOf(lower)
+ const finger=key===' '?'thumb':fingers[index]
+ const label=key===' '?'Space':key
+ $('word').replaceChildren()
+ for(const [i,char] of [...target].entries()){
+  const span=document.createElement(i<pos?'em':i===pos?'mark':'span')
+  span.textContent=char===' '?'␣':char
+  $('word').append(span)
+ }
+ $('hint').textContent=(error?'Try again · ':'')+(shift?'Hold Shift + ':'')+label+' · '+finger+(lesson===0||mode==='survival'?' · Rest your index fingers on F and J.':'')
+ $('keys').replaceChildren()
+ for(const row of [...rows,['Shift','Space']]){
+  const div=document.createElement('div')
+  for(const k of row){
+   const cap=document.createElement('kbd')
+   cap.textContent=k
+   if(k.length>1)cap.style.width='6em'
+   if(k===lower||k===label||(shift&&k==='Shift'))cap.className='lit'
+   div.append(cap)
+  }
+  $('keys').append(div)
+ }
+ $('stats').textContent=mode==='survival'?'♥ '.repeat(lives)+' • Saved '+count:
+  (mode==='daily'?'Daily':'Lesson '+(lesson+1))+' • '+(count+1)+' / 10'
+}
+function finish(){
+ const accuracy=Math.round(100*hits/Math.max(hits+misses,1))
+ const speed=Math.floor(12*hits/Math.max(elapsed,1))
+ let summary=count+' rescued • '+accuracy+'% accuracy • '+speed+' WPM'
+ if(mode==='lesson'){
+  if(!profile.stars.includes(lesson))profile.stars.push(lesson)
+  profile.level=Math.min(7,lesson+1)
+  $('lesson').selectedIndex=profile.level
+  summary='Lesson complete! '+summary
+ }else if(mode==='survival')profile.best=Math.max(profile.best,count)
+ else{
+  const best=Math.max(accuracy,profile.daily[day+lesson]||0)
+  profile.daily[day+lesson]=best
+  summary+=' • Daily best '+best+'%'
+ }
+ lobby(summary)
+ saved.set($('player').value,profile)
+}
+let last,animation
+function frame(now){
+ if(!mode||paused)return
+ const dt=Math.min(.1,(now-last)/1000)
+ last=now
+ elapsed+=dt
+ flash=Math.max(0,flash-dt)
+ if(mode==='survival'){
+  left-=dt/Math.max(3,12-count*.24)
+  if(left<=0){
+   if(--lives===0)return finish()
+   next()
+  }
+ }
+ scene(elapsed,mode==='survival'?56+275*left:177+12*Math.cos(elapsed))
+ if(flash)for(let i=0;i<20;i++){
+  const r=100*(.45-flash)
+  box(190+r*Math.cos(i),99+r*Math.sin(i),2,2,'#fff794')
+ }
+ animation=requestAnimationFrame(frame)
+}
+function pause(){
+ if(!mode)return
+ paused=!paused
+ $('pause').textContent=paused?'Resume (Esc)':'Pause (Esc)'
+ if(paused){
+  cancelAnimationFrame(animation)
+  $('word').textContent='Paused'
+ }else{
+  promptKey()
+  last=performance.now()
+  animation=requestAnimationFrame(frame)
+ }
+}
+addEventListener('blur',()=>{if(mode&&!paused)pause()})
+addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey||e.repeat)return
+ if(!mode){
+  if(e.key==='Enter'&&e.target===document.body)start('lesson')
+  return
+ }
+ if(e.key==='Escape'){pause();return}
+ if(paused||e.key.length!==1)return
+ e.preventDefault()
+ if(e.key!==target[pos]){
+  misses++
+  promptKey(true)
+  return
+ }
+ hits++
+ if(++pos===target.length){
+  count++
+  flash=.45
+  sound(530,.23,'triangle',1050)
+  if(count===10&&mode!=='survival'){cancelAnimationFrame(animation);finish()}
+  else next()
+ }else{
+  sound(370,.08,'sine',510)
+  promptKey()
+ }
+})
+$('player').onchange=load
+$('play').onclick=()=>start('lesson')
+$('daily').onclick=()=>start('daily')
+$('survive').onclick=()=>start('survival')
+$('home').onclick=()=>{cancelAnimationFrame(animation);lobby()}
+$('pause').onclick=pause
+$('full').onclick=()=>document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()
+function volume(){$('mute').textContent=_muted?'Sound off':'Sound on'}
+$('mute').onclick=()=>{_muted=!_muted;saved.set('muted',_muted);volume()}
+volume()
+load()
+</script>
+</html>
