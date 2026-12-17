@@ -1,10 +1,22 @@
 # Dead Keys • Omarchy Typing Club
 
-An offline typing game for kids with a zombie button on the Omarchy bar.
-The widget opens a local HTML page in a separate Chromium app window.
-No downloads during play, accounts, analytics or background service.
+**Learn to type. Save the library.**
+
+The zombies are coming for the books. Your keyboard is the only thing standing between them and the school library.
 
 ![Dead Keys](preview.png)
+
+Click the little zombie on your Omarchy bar to join the club. Choose an animal, then try one of four ways to play.
+
+- **Typing Lessons** — Find F and J and work up to full sentences at your own pace.
+- **Survival** — Protect three books from hungry zombies. A perfect streak can win a book back.
+- **Daily 10** — Take on ten new prompts each day.
+- **Firefly Sprint** — Type a story for 60 seconds and watch the night sky light up.
+
+Four local players can compete for speed, accuracy, improvement, survival and books collected. Earn a title from Key Scout to Midnight Legend, then save your scorecard. Stick it on the fridge. Send it to Grandma. Challenge Dad.
+
+The widget opens a local HTML page in a separate Chromium app window.
+No downloads during play, accounts, analytics or background service.
 
 ## Install
 
