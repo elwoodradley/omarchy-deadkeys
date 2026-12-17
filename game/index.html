@@ -30,6 +30,10 @@ summary{cursor:pointer;color:#9cfa98}
 #titles span{display:inline-block;padding:.5em;margin:.3em;background:#302958;border-left:5px solid #ffce76}
 #word{white-space:normal;line-height:1.15}
 #word .chunk{display:inline-block;white-space:nowrap}
+#test{border-color:#ffce76;color:#ffdf91}
+#report{background:#282049;border:2px solid #675499;padding:.7em;border-radius:12px}
+#report strong{color:#aaff91;font-size:1.45em}
+#report p{margin:.55em}
 </style>
 <main>
 <header><b>DK / 01</b><select id="player" aria-label="Player"><option>Fox</option><option>Owl</option><option>Cat</option><option>Bat</option></select>
@@ -40,7 +44,11 @@ summary{cursor:pointer;color:#9cfa98}
 <div id="word"></div>
 </section>
 <div id="menu">
-<nav><select id="lesson" aria-label="Lesson"></select><button id="play" class="primary">Start lesson ↵</button><button id="survive">Survival</button><button id="daily">Daily 10</button></nav>
+<div id="report" hidden aria-live="polite">
+<b id="badge"></b><p><strong id="score"></strong></p>
+<span id="detail"></span> <button id="again">Race again</button>
+</div>
+<nav><select id="lesson" aria-label="Lesson"></select><button id="play" class="primary">Start lesson ↵</button><button id="survive">Survival</button><button id="daily">Daily 10</button><button id="test">Typing test · 60s</button></nav>
 <p id="info"></p>
 <details id="shelf"><summary></summary><p id="titles"></p><p id="powers"></p></details>
 </div>
@@ -270,19 +278,65 @@ function load(){
 function lobby(result=''){
  impact=flash=0
  mode=null
+ $('report').hidden=true
  $('board').hidden=true
  $('menu').hidden=false
  $('player').disabled=false
  $('title').hidden=false
  $('word').textContent=''
- $('stats').textContent=profile.stars.length+' / 8 lessons • Best survival '+profile.best
+ $('stats').textContent=profile.stars.length+' / 8 lessons • Best survival '+profile.best+(profile.sprint?' • '+profile.sprint.speed+' WPM best':'')
  $('info').textContent=result||'Save the school library! Try an untimed lesson or protect three books in Survival.'
  drawShelf()
  scene(0,270)
 }
+// The timer measures active wall time, independent of animation frame rate.
+const duration=60
+let runningSince,banked,combo,longest
+function testTime(now){
+ return banked+(runningSince===null?0:Math.max(0,now-runningSince)/1000)
+}
+function resultAt(seconds){
+ return {
+  speed:Math.floor(hits*12/seconds),
+  accuracy:Math.round(1000*hits/Math.max(1,hits+misses))/10
+ }
+}
+function testStats(t){
+ const {speed,accuracy}=resultAt(Math.max(1,t))
+ const pace=t<3?'—':speed
+ const line=Math.ceil(duration-t)+'s · '+pace+' WPM · '+(hits+misses?accuracy+'%':'—')+' · '+combo+' streak'
+ if($('stats').textContent!==line)$('stats').textContent=line
+}
+function endTest(){
+ cancelAnimationFrame(animation)
+ const score=resultAt(duration)
+ const best=profile.sprint
+ const record=!best||score.speed>best.speed||(score.speed===best.speed&&score.accuracy>best.accuracy)
+ if(record)profile.sprint=score
+ lobby(misses===0?'Every key landed!':misses+' missed keys. Try a steady rhythm on your next run.')
+ $('badge').textContent=record?'NEW PERSONAL BEST':'FIREFLY SPRINT'
+ $('score').textContent=score.speed+' WPM · '+score.accuracy+'% accuracy'
+ $('detail').textContent=hits+' correct keys · '+longest+' best streak · '+profile.sprint.speed+' WPM best'
+ $('report').hidden=false
+ saved.set($('player').value,profile)
+ sound(440,.6,'triangle',record?1320:880)
+}
+function drawSprint(t){
+ box(10,133,364,4,'#453966')
+ box(10,133,Math.ceil(364*(1-t/duration)),4,t>50?'#ff9760':'#9cfa98')
+ // Every five correct keys release a firefly around the library.
+ for(let i=0;i<Math.min(60,Math.floor(hits/5));i++){
+  const x=90+(i*53)%275+6*Math.sin(t+i)
+  const y=65+(i*19)%45+4*Math.cos(2*t+i)
+  box(x-2,y-2,6,6,'#ffdc6538')
+  box(x,y,2,2,combo>=10?'#afffff':'#fff887')
+ }
+}
 function start(kind){
  _unlockSound()
  mode=kind
+ runningSince=null
+ banked=combo=longest=0
  lesson=$('lesson').selectedIndex
  day=new Date().toISOString().slice(0,10)
  if(mode==='daily')_seed=Number(day.replaceAll('-',''))
@@ -305,7 +359,7 @@ function next(){
  const difficulty=mode==='survival'?Math.min(bands.length-1,Math.floor(count/6)):lesson
  if(stage!==difficulty||!bag.length){
   stage=difficulty
-  const pool=mode==='survival'?bands[stage]:levels[lesson][1]
+  const pool=mode==='test'?shortLines:mode==='survival'?bands[stage]:levels[lesson][1]
   bag=pool.slice()
   if(mode!=='lesson'||lesson!==0){
    for(let i=bag.length-1;i>0;i--){
@@ -314,7 +368,7 @@ function next(){
    }
   }else bag.reverse()
  }
- target=bag.pop()
+ target=bag.pop()+(mode==='test'?' ':'')
  variant=mode==='survival'?stage>=7?'Scholar':stage===6?'Scout':count%4===3?'Scout':'Wanderer':'Wanderer'
  seconds=stage>=6?4+target.length*(stage===8?.72:.85):Math.max(3,9-count*.22)+target.length*.65
  if(variant==='Scout')seconds*=.93
@@ -356,6 +410,12 @@ function promptKey(error=false){
   }
   $('keys').append(div)
  }
+ if(mode==='test'){
+  if(runningSince===null&&banked===0)$('hint').textContent='Firefly Sprint · Type to start! Use Shift for capitals and Space after each period.'
+  else if(!error)$('hint').textContent=label+' · '+(shift?'Shift + ':'')+finger+' · '+Math.floor(hits/5)+' fireflies · '+(5-hits%5)+' keys to the next glow'
+  testStats(testTime(performance.now()))
+  return
+ }
  $('stats').textContent=mode==='survival'?variant+' · Books '+lives+'/3 · Saved '+count+(shields?' · Shield '+shields:''):
   (mode==='daily'?'Daily':'Lesson '+(lesson+1))+' • '+(count+1)+' / 10'
 }
@@ -380,6 +440,11 @@ function finish(){
 let last,animation
 function frame(now){
  if(!mode||paused)return
+ if(mode==='test'){
+  const t=testTime(now)
+  if(t>=duration)return endTest()
+  testStats(t)
+ }
  const dt=Math.min(.1,(now-last)/1000)
  last=now
  elapsed+=dt
@@ -411,16 +476,23 @@ function frame(now){
   }
  }
  scene(elapsed,zombieX())
+ if(mode==='test')drawSprint(testTime(now))
  animation=requestAnimationFrame(frame)
 }
 function pause(){
  if(!mode)return
+ if(mode==='test'&&runningSince!==null){
+  banked=testTime(performance.now())
+  runningSince=null
+  if(banked>=duration)return endTest()
+ }
  paused=!paused
  $('pause').textContent=paused?'Resume (Esc)':'Pause (Esc)'
  if(paused){
   cancelAnimationFrame(animation)
   $('word').textContent='Paused'
  }else{
+  if(mode==='test'&&hits+misses)runningSince=performance.now()
   if(!impact)promptKey()
   else $('word').textContent=blocked?'Shield saved it!':'Book snatched!'
   last=performance.now()
@@ -438,7 +510,13 @@ addEventListener('keydown',e=>{
  if(paused||e.key.length!==1)return
  e.preventDefault()
  if(impact)return
+ if(mode==='test'){
+  const now=performance.now()
+  if(runningSince===null)runningSince=now
+  if(testTime(now)>=duration)return endTest()
+ }
  if(e.key!==target[pos]){
+  combo=0
   clean=false
   streak=restored=0
   misses++
@@ -446,6 +524,14 @@ addEventListener('keydown',e=>{
   return
  }
  hits++
+ if(mode==='test'){
+  longest=Math.max(longest,++combo)
+  if(hits%5===0){
+   flash=.45
+   burstX=zombieX()+12
+   sound(540+combo%20*12,.24,'triangle',1100)
+  }
+ }
  if(++pos===target.length){
   burstX=zombieX()+12
   restored=0
@@ -461,13 +547,14 @@ addEventListener('keydown',e=>{
   saved.set($('player').value,profile)
   flash=.45
   sound(530,.23,'triangle',1050)
-  if(count===10&&mode!=='survival'){cancelAnimationFrame(animation);finish()}
+  if(count===10&&(mode==='lesson'||mode==='daily')){cancelAnimationFrame(animation);finish()}
   else next()
  }else{
   sound(370,.08,'sine',510)
   promptKey()
  }
 })
+$('test').onclick=$('again').onclick=()=>start('test')
 $('player').onchange=load
 $('play').onclick=()=>start('lesson')
 $('daily').onclick=()=>start('daily')

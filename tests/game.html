@@ -68,6 +68,35 @@ iframe.onload=()=>{
    key('.')
    steal();steal();steal()
    check(!mode&&profile.best===49,'game over')
+   let now=100
+   performance.now=()=>now
+   start('test')
+   now+=20000
+   check(testTime(now)===0,'wait for first key')
+   key('!')
+   for(let i=0;i<100;i++)key(target[pos])
+   now+=15000
+   pause()
+   now+=90000
+   pause()
+   check(testTime(now)===15,'exclude pause')
+   now+=45000
+   key(target[pos])
+   check(!mode&&hits===100&&longest===100,'cutoff')
+   check(profile.sprint.speed===20&&profile.sprint.accuracy===99,'speed and accuracy')
+   start('test')
+   for(let i=0;i<11;i++)solve()
+   check(mode==='test'&&count===11,'past ten sentences')
+   now+=60000
+   cancelAnimationFrame(animation)
+   frame(now)
+   check(!mode&&profile.sprint.speed===Math.floor(hits/5),'frame timeout')
+   const previous=profile.sprint
+   start('test')
+   key('T')
+   now+=60000
+   key('h')
+   check(profile.sprint===previous,'retain best')
    return 'PASS '+words.length+' playable words. Bands '+bands.map(b=>b.length)
   })()`)
  }catch(e){result.textContent='FAIL '+e}

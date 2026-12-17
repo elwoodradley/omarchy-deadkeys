@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.elwoodradley.deadkeys",
   "name": "Dead Keys",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "author": "elwoodradley",
   "description": "Help friendly zombies learn to type in an offline arcade game.",
   "kinds": ["bar-widget"],
