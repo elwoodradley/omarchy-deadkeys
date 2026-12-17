@@ -33,6 +33,7 @@ iframe.onload=()=>{
    }
    check(profile.stars.length===8,'lessons')
    start('survival')
+   check(earned()===12&&shields===2,'collection rewards')
    function tick(){cancelAnimationFrame(animation);frame(last+100)}
    function steal(){
     const before=lives
@@ -43,6 +44,11 @@ iframe.onload=()=>{
     check(pos===0,'typing locked during impact')
     for(let i=0;i<8&&mode;i++)tick()
    }
+   for(let n=1;n>=0;n--){
+    left=0;tick()
+    check(blocked&&lives===3&&shields===n,'shield blocks')
+    for(let i=0;i<8;i++)tick()
+   }
    steal()
    solve();solve();key('!');solve()
    check(lives===2&&streak===0,'broken streak')
@@ -50,8 +56,18 @@ iframe.onload=()=>{
    check(lives===3&&target.length===4,'recovery and progression')
    for(let i=0;i<24;i++)solve()
    check(target.length>=8,'last band')
+   for(let i=0;i<6;i++)solve()
+   check(stage===6&&target.includes(' '),'phrase')
+   for(let i=0;i<6;i++)solve()
+   check(stage===7&&target.endsWith('.')&&variant==='Scholar','short sentence')
+   key('t');check(!pos,'case matters')
+   for(let i=0;i<6;i++)solve()
+   check(stage===8&&target.split(' ').length===5,'long sentence')
+   for(const c of target.slice(0,-1))key(c)
+   check(count===48&&target[pos]==='.','punctuation required')
+   key('.')
    steal();steal();steal()
-   check(!mode&&profile.best===30,'game over')
+   check(!mode&&profile.best===49,'game over')
    return 'PASS '+words.length+' playable words. Bands '+bands.map(b=>b.length)
   })()`)
  }catch(e){result.textContent='FAIL '+e}

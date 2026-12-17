@@ -24,7 +24,7 @@ Use Esc to pause or resume. Clubhouse leaves the round.
 
 * Lessons have ten prompts and no time limit. Pick any of eight stages.
 * Daily 10 uses the selected stage with a sequence that changes at midnight UTC.
-* Survival starts with three-letter words. Every six saves, words get longer until the final group of eight or more letters. A zombie at the library steals one of three books. Type three words in a row without mistakes to recover a missing book. Lose all three and the round ends.
+* Survival starts with three-letter words. Every six saves, words get longer up to eight or more letters. At 36 saves, Scouts bring capitalized phrases. At 42, Scholars bring short sentences. At 48, they bring longer sentences. Type the spaces and punctuation too. Scouts move a little faster, and longer prompts give you extra time. A zombie at the library steals one of three books. Type three prompts in a row without mistakes to recover a missing book. Lose all three and the round ends.
 
 The offline vocabulary includes over 2,000 English words and word forms. Word rescue draws from the whole pool of words with three or more letters. Each lesson deals ten distinct prompts.
 
@@ -38,3 +38,16 @@ Run `omarchy plugin remove io.github.elwoodradley.deadkeys`.
 Browser storage is managed separately by your browser.
 
 MIT license. Game audio and seeded randomness adapted from the Omarchy Game Vibes template.
+
+## My library
+
+Each player earns a storybook every ten completed prompts across all modes,
+up to twelve books. Open My library in the clubhouse to see your collection.
+Two books unlock a shield and six unlock a second one. Each Survival round
+starts with all unlocked shields. Each shield prevents one theft.
+Progress starts with the first prompt saved in version 0.3.0.
+
+## Browser checks
+
+From the repository root run `python -m http.server 18742 --bind 127.0.0.1`
+and open `http://127.0.0.1:18742/tests/game.html` in Chromium.

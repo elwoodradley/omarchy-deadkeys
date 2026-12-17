@@ -26,6 +26,10 @@ kbd{display:inline-block;padding:.38em 0;width:2.2em;margin:.12em;cursor:default
 #keys{font-size:min(3.4vw,2.5vh)}
 [hidden]{display:none!important}
 @media(min-aspect-ratio: 17/10){main{max-width:165vh}}
+summary{cursor:pointer;color:#9cfa98}
+#titles span{display:inline-block;padding:.5em;margin:.3em;background:#302958;border-left:5px solid #ffce76}
+#word{white-space:normal;line-height:1.15}
+#word .chunk{display:inline-block;white-space:nowrap}
 </style>
 <main>
 <header><b>DK / 01</b><select id="player" aria-label="Player"><option>Fox</option><option>Owl</option><option>Cat</option><option>Bat</option></select>
@@ -38,6 +42,7 @@ kbd{display:inline-block;padding:.38em 0;width:2.2em;margin:.12em;cursor:default
 <div id="menu">
 <nav><select id="lesson" aria-label="Lesson"></select><button id="play" class="primary">Start lesson ↵</button><button id="survive">Survival</button><button id="daily">Daily 10</button></nav>
 <p id="info"></p>
+<details id="shelf"><summary></summary><p id="titles"></p><p id="powers"></p></details>
 </div>
 <div id="board" hidden>
 <p id="hint" aria-live="polite"></p><div id="keys"></div>
@@ -173,7 +178,7 @@ function library(t){
  box(58,91,10,14,impact?'#ff725b':'#ffe48f')
  box(66,109,2,2,'#ffcb72')
  ctx.restore()
- if(impact){
+ if(impact&&!blocked){
   const f=1-impact/.7
   book(17+lives*11+(door-17-lives*11)*f,96-22*Math.sin(f*Math.PI),lives)
  }
@@ -183,7 +188,26 @@ function scene(t,x){
  ctx.putImageData(bg,0,0)
  for(let i=0;i<14;i++)box(i*29+5*Math.cos(t+i),84+16*Math.sin(i+t),1,2,'#ffee80')
  library(t)
+ // The librarian watches from the front step.
+ box(51,98,10,8,'#eee2fa')
+ box(49,103,14,11,'#ffc58d')
+ box(49,105,14,4,'#1c173a')
+ for(const dx of [50,58])box(dx,106,4,2,'#fff7cb')
+ box(52,114,9,7,'#61bfca')
+ box(55,111,4,1,'#663352')
+ if(mode==='survival'&&(shields||impact&&blocked)){
+  box(76,86,2,36,impact?'#ffffff':'#75efff')
+  for(let i=0;i<shields;i++)box(72,82-i*6,5,4,'#75efff')
+ }
  zombie(x,t)
+ if(mode==='survival'&&variant==='Scout'){
+  box(x,89,26,4,'#ffb14b')
+  box(x+24,91,7,3,'#ffb14b')
+ }else if(mode==='survival'&&variant==='Scholar'){
+  box(x-2,86,30,3,'#191733')
+  box(x+5,89,16,3,'#352563')
+  box(x+25,88,2,9,'#ffcf67')
+ }
  if(impact)box(door-6,110,9,4,'#70d68d')
  if(flash)for(let i=0;i<20;i++){
   const r=80*(.45-flash)
@@ -200,6 +224,17 @@ for(const animal of 'cat dog owl fox bat pig duck bear bee ant frog bird goat cu
   sentences.push('My '+animal+' '+action+'.')
  sentences.push('Hi, '+animal+'.')
 }
+// Keep sentences short enough for two lines above the library.
+const shortLines=[],storyLines=[]
+for(const hero of ['fox','cat','owl','pup','bear','mouse','rabbit','dragon','wizard','pirate']){
+ for(const action of ['reads','waves','hides','plays','rests','smiles','runs','looks up','wakes up','goes home'])
+  shortLines.push('The '+hero+' '+action+'.')
+ for(const action of ['finds','saves','lifts','opens','shares','carries'])
+  for(const item of ['a book','the map','a gift','the box','a letter','the bag'])
+   storyLines.push('The '+hero+' '+action+' '+item+'.')
+}
+bands.push(phrases,shortLines,storyLines)
+const collection=['Moonlit Maps','The Lost Key','Owl School','The Blue Comet','Secret Stairs','Dragon Camp','The Last Lantern','Cloud Castle','A Tiny Giant','Midnight Mail','The Golden Door','The Star Library']
 const levels=[
  ['Find F and J','f j fj jf ff jj fjf jfj fjj jff'.split(' ')],
  ['Home row','as sad lad ask dad flask fall had hall all add ash has dash flash glad glass half salad shall'.split(' ')],
@@ -208,13 +243,25 @@ const levels=[
  ['Word rescue',words],
  ['Shift and space',phrases],
  ['Numbers',Array.from({length:990},(_,i)=>String(i+10))],
- ['Sentences',sentences]
+ ['Sentences',[...sentences,...shortLines,...storyLines]]
 ]
 levels.forEach(([name],i)=>$('lesson').add(new Option((i+1)+' · '+name,i)))
 const rows=['1234567890','qwertyuiop','asdfghjkl','zxcvbnm,.']
 const fingers=['left pinky','left ring','left middle','left index','left index','right index','right index','right middle','right ring','right pinky']
 let profile,mode,target,pos,count,hits,misses,elapsed,left,lives,paused,lesson,day,flash=0
 let bag,stage,impact=0,burstX,streak,clean,restored
+let shields,blocked,variant,seconds
+function earned(){return Math.min(collection.length,Math.floor((profile.rescues||0)/10))}
+function drawShelf(){
+ const n=earned()
+ $('shelf').querySelector('summary').textContent='My library · '+n+'/'+collection.length+(n<collection.length?' · '+(10-(profile.rescues||0)%10)+' saves to next book':' · Complete!')
+ $('titles').replaceChildren(...collection.slice(0,n).map(title=>{
+  const spine=document.createElement('span')
+  spine.textContent=title
+  return spine
+ }))
+ $('powers').textContent='Survival shields · '+(n>=2?'First shield unlocked':'Collect 2 books for a shield')+' · '+(n>=6?'Second shield unlocked':'Collect 6 for a second shield')
+}
 function load(){
  profile=saved.get($('player').value,{level:0,best:0,stars:[],daily:{}})
  $('lesson').selectedIndex=profile.level
@@ -230,6 +277,7 @@ function lobby(result=''){
  $('word').textContent=''
  $('stats').textContent=profile.stars.length+' / 8 lessons • Best survival '+profile.best
  $('info').textContent=result||'Save the school library! Try an untimed lesson or protect three books in Survival.'
+ drawShelf()
  scene(0,270)
 }
 function start(kind){
@@ -239,6 +287,8 @@ function start(kind){
  day=new Date().toISOString().slice(0,10)
  if(mode==='daily')_seed=Number(day.replaceAll('-',''))
  count=hits=misses=elapsed=flash=0
+ shields=Number(earned()>=2)+Number(earned()>=6)
+ blocked=false
  lives=3
  streak=impact=restored=0
  stage=-1
@@ -252,7 +302,7 @@ function start(kind){
  animation=requestAnimationFrame(frame)
 }
 function next(){
- const difficulty=mode==='survival'?Math.min(5,Math.floor(count/6)):lesson
+ const difficulty=mode==='survival'?Math.min(bands.length-1,Math.floor(count/6)):lesson
  if(stage!==difficulty||!bag.length){
   stage=difficulty
   const pool=mode==='survival'?bands[stage]:levels[lesson][1]
@@ -265,6 +315,9 @@ function next(){
   }else bag.reverse()
  }
  target=bag.pop()
+ variant=mode==='survival'?stage>=7?'Scholar':stage===6?'Scout':count%4===3?'Scout':'Wanderer':'Wanderer'
+ seconds=stage>=6?4+target.length*(stage===8?.72:.85):Math.max(3,9-count*.22)+target.length*.65
+ if(variant==='Scout')seconds*=.93
  clean=true
  pos=0
  left=1
@@ -276,13 +329,21 @@ function promptKey(error=false){
  const index=rows.find(row=>row.includes(lower))?.indexOf(lower)
  const finger=key===' '?'thumb':fingers[index]
  const label=key===' '?'Space':key
- $('word').replaceChildren()
+ const line=$('word')
+ line.replaceChildren()
+ line.style.fontSize=target.length>15?'min(3.9vw, 4.6vh, 42px)':''
+ let chunk
  for(const [i,char] of [...target].entries()){
   const span=document.createElement(i<pos?'em':i===pos?'mark':'span')
   span.textContent=char===' '?'␣':char
-  $('word').append(span)
+  if(!i||target[i-1]===' '){
+   chunk=document.createElement('span')
+   chunk.className='chunk'
+   line.append(chunk)
+  }
+  chunk.append(span)
  }
- $('hint').textContent=(error?'Try again · ':'')+(shift?'Hold Shift + ':'')+label+' · '+finger+(mode==='survival'?(restored?' · Book returned!':lives<3?' · Perfect words '+streak+'/3 to restore a book':' · Keep the books safe!'):lesson===0?' · Rest your index fingers on F and J.':'')
+ $('hint').textContent=(error?'Try again · ':'')+(shift?'Hold Shift + ':'')+label+' · '+finger+(mode==='survival'?(restored?' · Book returned!':lives<3?' · Perfect prompts '+streak+'/3 to restore a book':' · Keep the books safe!'):lesson===0?' · Rest your index fingers on F and J.':'')
  $('keys').replaceChildren()
  for(const row of [...rows,['Shift','Space']]){
   const div=document.createElement('div')
@@ -295,7 +356,7 @@ function promptKey(error=false){
   }
   $('keys').append(div)
  }
- $('stats').textContent=mode==='survival'?'Books '+lives+'/3 • Saved '+count:
+ $('stats').textContent=mode==='survival'?variant+' · Books '+lives+'/3 · Saved '+count+(shields?' · Shield '+shields:''):
   (mode==='daily'?'Daily':'Lesson '+(lesson+1))+' • '+(count+1)+' / 10'
 }
 function finish(){
@@ -335,15 +396,17 @@ function frame(now){
     next()
    }
   }else{
-   left=Math.max(0,left-dt/(Math.max(3,9-count*.22)+target.length*.65))
+   left=Math.max(0,left-dt/seconds)
    if(left===0){
-    lives--
+    blocked=shields>0
+    if(blocked)shields--
+    else lives--
     streak=restored=0
     impact=.7
     sound(210,.35,'triangle',65)
-    $('word').textContent='Book snatched!'
+    $('word').textContent=blocked?'Shield saved it!':'Book snatched!'
     $('stats').textContent='Books '+lives+'/3 • Saved '+count
-    $('hint').textContent=lives?'Type three perfect words to get a book back.':'The library needs a new night guard!'
+    $('hint').textContent=blocked?'Your shield protected the library.':lives?'Type three perfect prompts to get a book back.':'The library needs a new night guard!'
    }
   }
  }
@@ -359,7 +422,7 @@ function pause(){
   $('word').textContent='Paused'
  }else{
   if(!impact)promptKey()
-  else $('word').textContent='Book snatched!'
+  else $('word').textContent=blocked?'Shield saved it!':'Book snatched!'
   last=performance.now()
   animation=requestAnimationFrame(frame)
  }
@@ -393,6 +456,9 @@ addEventListener('keydown',e=>{
    sound(790,.5,'sine',1460)
   }
   count++
+  profile.rescues=(profile.rescues||0)+1
+  if(mode==='survival')profile.best=Math.max(profile.best,count)
+  saved.set($('player').value,profile)
   flash=.45
   sound(530,.23,'triangle',1050)
   if(count===10&&mode!=='survival'){cancelAnimationFrame(animation);finish()}
